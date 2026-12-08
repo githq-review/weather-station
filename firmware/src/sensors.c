@@ -2,16 +2,25 @@
 
 #include "bme280.h"
 #include "driver/gpio.h"
+#include "esp_timer.h"
 
 #define RAIN_GAUGE_PIN GPIO_NUM_27
 #define ANEMOMETER_PIN GPIO_NUM_26
 #define MM_PER_TIP 0.2794f
 #define MS_PER_PULSE_HZ 0.667f
+// The reed switch bounces for a few milliseconds on every tip.
+#define RAIN_DEBOUNCE_US 50000
 
 static volatile uint32_t rain_tips;
 static volatile uint32_t wind_pulses;
+static volatile int64_t last_tip_us;
 
 static void IRAM_ATTR on_rain_tip(void *arg) {
+    int64_t now = esp_timer_get_time();
+    if (now - last_tip_us < RAIN_DEBOUNCE_US) {
+        return;
+    }
+    last_tip_us = now;
     rain_tips++;
 }
 
